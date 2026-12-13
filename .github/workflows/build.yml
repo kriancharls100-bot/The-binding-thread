@@ -21,12 +21,30 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Extract source archive if needed
+        shell: bash
+        run: |
+          if ! find . -name build.gradle -not -path '*/.gradle/*' -print -quit | grep -q .; then
+            ZIP_FILE="$(find . -maxdepth 2 -type f -name '*.zip' -print -quit)"
+            if [ -z "$ZIP_FILE" ]; then
+              echo "No Gradle project or source ZIP was found."
+              exit 1
+            fi
+            mkdir -p extracted
+            unzip -q "$ZIP_FILE" -d extracted
+          fi
       - name: Build mod
         shell: bash
         run: |
-          PROJECT_DIR="$(find . -name build.gradle -not -path '*/.gradle/*' -print -quit | xargs dirname)"
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
-            PROJECT_DIR="."
+          BUILD_FILE="$(find . -name build.gradle -not -path '*/.gradle/*' -print -quit)"
+          if [ -z "$BUILD_FILE" ]; then
+            echo "Could not find build.gradle after extraction."
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "Gradle wrapper not found in $PROJECT_DIR."
+            exit 1
           fi
           chmod +x "$PROJECT_DIR/gradlew"
           cd "$PROJECT_DIR"
